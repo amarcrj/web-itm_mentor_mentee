@@ -1,0 +1,506 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Hardened Helpers
+    // -------------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCodeId(val) {
+      return val is string && val.size() >= 2 && val.size() <= 40 && val.matches('^[a-zA-Z0-9_\\-/]+$');
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'amaraec1720@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function menteeDoc(menteeId) {
+      return get(/databases/$(database)/documents/mentees/$(menteeId)).data;
+    }
+
+    function isMenteeParentOwnerOrMentor(menteeId) {
+      return exists(/databases/$(database)/documents/mentees/$(menteeId)) && (
+        menteeDoc(menteeId).mentorUid == request.auth.uid ||
+        menteeDoc(menteeId).ownerUid == request.auth.uid
+      );
+    }
+
+    function isMenteeParentStudent(menteeId) {
+      return exists(/databases/$(database)/documents/mentees/$(menteeId)) &&
+        menteeDoc(menteeId).studentUid != '' &&
+        menteeDoc(menteeId).studentUid == request.auth.uid;
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints (Anti-Update-Gap)
+    // -------------------------------------------------------------------------
+    function isValidUserAccount(data) {
+      return data.keys().hasAll([
+          'uid', 'name', 'email', 'role', 'school', 'employeeOrRollId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'name', 'email', 'role', 'school', 'employeeOrRollId', 'photoUrl', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 160 &&
+        data.role in ['mentor', 'mentee', 'coordinator'] &&
+        data.school is string && data.school.size() >= 2 && data.school.size() <= 120 &&
+        isValidCodeId(data.employeeOrRollId) &&
+        (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminMarker(data) {
+      return data.keys().hasAll(['uid', 'email', 'grantedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'grantedAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 160 &&
+        data.grantedAt is timestamp;
+    }
+
+    function isValidMentorProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'name', 'designation', 'school', 'employeeId',
+          'maxCapacity', 'hasSeededSample', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'name', 'designation', 'school', 'employeeId',
+          'cabinNo', 'officeHours', 'maxCapacity', 'hasSeededSample', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+        data.designation is string && data.designation.size() >= 2 && data.designation.size() <= 100 &&
+        data.school is string && data.school.size() >= 2 && data.school.size() <= 120 &&
+        isValidCodeId(data.employeeId) &&
+        (!('cabinNo' in data) || (data.cabinNo is string && data.cabinNo.size() <= 60)) &&
+        (!('officeHours' in data) || (data.officeHours is string && data.officeHours.size() <= 100)) &&
+        data.maxCapacity is int && data.maxCapacity >= 1 && data.maxCapacity <= 60 &&
+        data.hasSeededSample is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMenteeProfile(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'mentorUid', 'mentorName', 'studentUid', 'enrollmentNo',
+          'name', 'school', 'program', 'semester', 'academicYear',
+          'attendancePct', 'cgpa', 'backlogs', 'learnerCategory', 'riskLevel',
+          'guardianName', 'guardianRelation', 'guardianContactRef',
+          'sessionsCount', 'lastSessionDate', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'mentorUid', 'mentorName', 'studentUid', 'enrollmentNo',
+          'name', 'school', 'program', 'semester', 'academicYear',
+          'attendancePct', 'cgpa', 'backlogs', 'learnerCategory', 'riskLevel',
+          'guardianName', 'guardianRelation', 'guardianContactRef',
+          'sessionsCount', 'lastSessionDate', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerUid) &&
+        isValidId(data.mentorUid) &&
+        data.mentorName is string && data.mentorName.size() >= 2 && data.mentorName.size() <= 120 &&
+        data.studentUid is string && data.studentUid.size() <= 128 &&
+        isValidCodeId(data.enrollmentNo) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+        data.school is string && data.school.size() >= 2 && data.school.size() <= 120 &&
+        data.program is string && data.program.size() >= 2 && data.program.size() <= 100 &&
+        data.semester is int && data.semester >= 1 && data.semester <= 10 &&
+        data.academicYear is string && data.academicYear.size() >= 4 && data.academicYear.size() <= 20 &&
+        data.attendancePct is number && data.attendancePct >= 0 && data.attendancePct <= 100 &&
+        data.cgpa is number && data.cgpa >= 0 && data.cgpa <= 10 &&
+        data.backlogs is int && data.backlogs >= 0 && data.backlogs <= 30 &&
+        data.learnerCategory in ['Slow Learner', 'Balanced Learner', 'Advanced Learner'] &&
+        data.riskLevel in ['Nominal', 'Watchlist', 'Intervention'] &&
+        data.guardianName is string && data.guardianName.size() >= 2 && data.guardianName.size() <= 120 &&
+        data.guardianRelation is string && data.guardianRelation.size() >= 2 && data.guardianRelation.size() <= 40 &&
+        data.guardianContactRef is string && data.guardianContactRef.size() >= 4 && data.guardianContactRef.size() <= 80 &&
+        data.sessionsCount is int && data.sessionsCount >= 0 && data.sessionsCount <= 500 &&
+        data.lastSessionDate is string && data.lastSessionDate.size() <= 30 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMentoringSession(data, menteeId) {
+      return data.keys().hasAll([
+          'menteeId', 'mentorUid', 'mentorName', 'menteeName', 'enrollmentNo',
+          'sessionDate', 'academicYear', 'mode', 'category',
+          'discussionSummary', 'actionPlan', 'followUpDate', 'status',
+          'menteeAckNote', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'menteeId', 'mentorUid', 'mentorName', 'menteeName', 'enrollmentNo',
+          'sessionDate', 'academicYear', 'mode', 'category',
+          'discussionSummary', 'actionPlan', 'followUpDate', 'status',
+          'menteeAckNote', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.menteeId) && data.menteeId == menteeId &&
+        isValidId(data.mentorUid) &&
+        data.mentorName is string && data.mentorName.size() >= 2 && data.mentorName.size() <= 120 &&
+        data.menteeName is string && data.menteeName.size() >= 2 && data.menteeName.size() <= 120 &&
+        isValidCodeId(data.enrollmentNo) &&
+        data.sessionDate is string && data.sessionDate.size() >= 8 && data.sessionDate.size() <= 30 &&
+        data.academicYear is string && data.academicYear.size() >= 4 && data.academicYear.size() <= 20 &&
+        data.mode in ['In-Person Cabin', 'Online Meet', 'Group Counseling', 'Parent Conference'] &&
+        data.category in [
+          'Academic & Attendance',
+          'Slow / Advanced Learner Support',
+          'Career & Placement',
+          'Personal & Wellness',
+          'Disciplinary & Conduct'
+        ] &&
+        data.discussionSummary is string && data.discussionSummary.size() >= 5 && data.discussionSummary.size() <= 1200 &&
+        data.actionPlan is string && data.actionPlan.size() >= 5 && data.actionPlan.size() <= 800 &&
+        data.followUpDate is string && data.followUpDate.size() <= 30 &&
+        data.status in ['Open', 'Acknowledged', 'Completed'] &&
+        data.menteeAckNote is string && data.menteeAckNote.size() <= 400 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidParentOutreachLog(data, menteeId) {
+      return data.keys().hasAll([
+          'menteeId', 'mentorUid', 'guardianName', 'contactChannel',
+          'reason', 'outcome', 'contactDate', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'menteeId', 'mentorUid', 'guardianName', 'contactChannel',
+          'reason', 'outcome', 'contactDate', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.menteeId) && data.menteeId == menteeId &&
+        isValidId(data.mentorUid) &&
+        data.guardianName is string && data.guardianName.size() >= 2 && data.guardianName.size() <= 120 &&
+        data.contactChannel in ['Phone Call', 'Email', 'Parent-Teacher Meet', 'Official Letter'] &&
+        data.reason is string && data.reason.size() >= 4 && data.reason.size() <= 400 &&
+        data.outcome is string && data.outcome.size() >= 4 && data.outcome.size() <= 600 &&
+        data.contactDate is string && data.contactDate.size() >= 8 && data.contactDate.size() <= 30 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSessionRequest(data) {
+      return data.keys().hasAll([
+          'studentUid', 'studentName', 'enrollmentNo', 'mentorUid', 'mentorName',
+          'preferredDate', 'topic', 'urgency', 'status', 'mentorResponse',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'studentUid', 'studentName', 'enrollmentNo', 'mentorUid', 'mentorName',
+          'preferredDate', 'topic', 'urgency', 'status', 'mentorResponse',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.studentUid) &&
+        data.studentName is string && data.studentName.size() >= 2 && data.studentName.size() <= 120 &&
+        isValidCodeId(data.enrollmentNo) &&
+        isValidId(data.mentorUid) &&
+        data.mentorName is string && data.mentorName.size() >= 2 && data.mentorName.size() <= 120 &&
+        data.preferredDate is string && data.preferredDate.size() >= 8 && data.preferredDate.size() <= 30 &&
+        data.topic is string && data.topic.size() >= 5 && data.topic.size() <= 500 &&
+        data.urgency in ['Routine', 'Academic Support', 'Urgent'] &&
+        data.status in ['Pending', 'Scheduled', 'Declined', 'Completed'] &&
+        data.mentorResponse is string && data.mentorResponse.size() <= 500 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Rules
+    // -------------------------------------------------------------------------
+
+    // Startup connection check document (no PII)
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Private User Accounts (PII Isolation)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserAccount(incoming()) &&
+        isOwner(userId) &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (incoming().role in ['mentor', 'mentee'] || isAdmin());
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserAccount(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isOwner(userId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'school', 'employeeOrRollId', 'photoUrl', 'role', 'updatedAt'
+            ]) &&
+            (incoming().role in ['mentor', 'mentee'] || incoming().role == existing().role)
+          )
+        );
+      allow delete: if isAdmin();
+    }
+
+    // IQAC / NAAC Admin Markers
+    match /admins/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() &&
+        isValidId(userId) &&
+        isValidAdminMarker(incoming()) &&
+        incoming().uid == userId &&
+        incoming().grantedAt == request.time;
+      allow delete: if isAdmin();
+    }
+
+    // Public Faculty Mentor Directory (No private PII)
+    match /mentors/{mentorId} {
+      allow get: if isSignedIn() && isValidId(mentorId);
+      allow list: if isSignedIn() && resource.data.maxCapacity >= 1;
+      allow create: if isVerifiedUser() &&
+        isValidId(mentorId) &&
+        isValidMentorProfile(incoming()) &&
+        (isOwner(mentorId) || isAdmin()) &&
+        incoming().uid == mentorId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(mentorId) &&
+        isValidMentorProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isOwner(mentorId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'designation', 'school', 'employeeId',
+              'cabinNo', 'officeHours', 'maxCapacity', 'hasSeededSample', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin();
+    }
+
+    // Mentee Records
+    match /mentees/{menteeId} {
+      allow get: if isSignedIn() && isValidId(menteeId) && (
+        isAdmin() ||
+        existing().mentorUid == request.auth.uid ||
+        existing().ownerUid == request.auth.uid ||
+        (existing().studentUid != '' && existing().studentUid == request.auth.uid)
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.mentorUid == request.auth.uid ||
+        resource.data.ownerUid == request.auth.uid ||
+        (resource.data.studentUid != '' && resource.data.studentUid == request.auth.uid)
+      );
+      allow create: if isVerifiedUser() &&
+        isValidId(menteeId) &&
+        isValidMenteeProfile(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        (isAdmin() || incoming().mentorUid == request.auth.uid) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(menteeId) &&
+        isValidMenteeProfile(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            (existing().mentorUid == request.auth.uid || existing().ownerUid == request.auth.uid) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'school', 'program', 'semester', 'academicYear',
+              'attendancePct', 'cgpa', 'backlogs', 'learnerCategory', 'riskLevel',
+              'guardianName', 'guardianRelation', 'guardianContactRef',
+              'studentUid', 'sessionsCount', 'lastSessionDate', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(menteeId) && (
+        isAdmin() || existing().ownerUid == request.auth.uid || existing().mentorUid == request.auth.uid
+      );
+
+      // Subcollection: Mentoring Sessions (Master Gate)
+      match /sessions/{sessionId} {
+        allow get: if isSignedIn() && isValidId(menteeId) && isValidId(sessionId) && (
+          isAdmin() || isMenteeParentOwnerOrMentor(menteeId) || isMenteeParentStudent(menteeId)
+        );
+        allow list: if isSignedIn() && isValidId(menteeId) && (
+          isAdmin() ||
+          resource.data.mentorUid == request.auth.uid ||
+          isMenteeParentOwnerOrMentor(menteeId) ||
+          isMenteeParentStudent(menteeId)
+        );
+        allow create: if isVerifiedUser() &&
+          isValidId(menteeId) &&
+          isValidId(sessionId) &&
+          isValidMentoringSession(incoming(), menteeId) &&
+          (isAdmin() || (
+            isMenteeParentOwnerOrMentor(menteeId) &&
+            incoming().mentorUid == request.auth.uid
+          )) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser() &&
+          isValidId(menteeId) &&
+          isValidId(sessionId) &&
+          isValidMentoringSession(incoming(), menteeId) &&
+          incoming().menteeId == existing().menteeId &&
+          incoming().mentorUid == existing().mentorUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            isAdmin() || (
+              existing().status != 'Completed' && (
+                // Tier 1: Assigned Mentor updates session details or marks Completed
+                (
+                  isMenteeParentOwnerOrMentor(menteeId) &&
+                  incoming().diff(existing()).affectedKeys().hasOnly([
+                    'sessionDate', 'academicYear', 'mode', 'category',
+                    'discussionSummary', 'actionPlan', 'followUpDate', 'status', 'updatedAt'
+                  ])
+                ) ||
+                // Tier 2: Linked Mentee acknowledges action plan
+                (
+                  isMenteeParentStudent(menteeId) &&
+                  incoming().status == 'Acknowledged' &&
+                  incoming().diff(existing()).affectedKeys().hasOnly([
+                    'status', 'menteeAckNote', 'updatedAt'
+                  ])
+                )
+              )
+            )
+          );
+        allow delete: if isVerifiedUser() && isValidId(menteeId) && isValidId(sessionId) && (
+          isAdmin() || (existing().status != 'Completed' && isMenteeParentOwnerOrMentor(menteeId))
+        );
+      }
+
+      // Subcollection: Parent / Guardian Outreach Logs (Master Gate)
+      match /parentLogs/{logId} {
+        allow get: if isSignedIn() && isValidId(menteeId) && isValidId(logId) && (
+          isAdmin() || isMenteeParentOwnerOrMentor(menteeId)
+        );
+        allow list: if isSignedIn() && isValidId(menteeId) && (
+          isAdmin() ||
+          resource.data.mentorUid == request.auth.uid ||
+          isMenteeParentOwnerOrMentor(menteeId)
+        );
+        allow create: if isVerifiedUser() &&
+          isValidId(menteeId) &&
+          isValidId(logId) &&
+          isValidParentOutreachLog(incoming(), menteeId) &&
+          (isAdmin() || (
+            isMenteeParentOwnerOrMentor(menteeId) &&
+            incoming().mentorUid == request.auth.uid
+          )) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser() &&
+          isValidId(menteeId) &&
+          isValidId(logId) &&
+          isValidParentOutreachLog(incoming(), menteeId) &&
+          incoming().menteeId == existing().menteeId &&
+          incoming().mentorUid == existing().mentorUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            isAdmin() || (
+              isMenteeParentOwnerOrMentor(menteeId) &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'guardianName', 'contactChannel', 'reason', 'outcome', 'contactDate', 'updatedAt'
+              ])
+            )
+          );
+        allow delete: if isVerifiedUser() && isValidId(menteeId) && isValidId(logId) && (
+          isAdmin() || isMenteeParentOwnerOrMentor(menteeId)
+        );
+      }
+    }
+
+    // Student-Initiated Session Requests
+    match /sessionRequests/{requestId} {
+      allow get: if isSignedIn() && isValidId(requestId) && (
+        isAdmin() ||
+        existing().studentUid == request.auth.uid ||
+        existing().mentorUid == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.studentUid == request.auth.uid ||
+        resource.data.mentorUid == request.auth.uid
+      );
+      allow create: if isVerifiedUser() &&
+        isValidId(requestId) &&
+        isValidSessionRequest(incoming()) &&
+        incoming().studentUid == request.auth.uid &&
+        incoming().status == 'Pending' &&
+        incoming().mentorResponse == '' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(requestId) &&
+        isValidSessionRequest(incoming()) &&
+        incoming().studentUid == existing().studentUid &&
+        incoming().mentorUid == existing().mentorUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            existing().status != 'Completed' && (
+              // Mentor schedules/responds/completes
+              (
+                existing().mentorUid == request.auth.uid &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'status', 'mentorResponse', 'preferredDate', 'updatedAt'
+                ])
+              ) ||
+              // Student withdraws pending request
+              (
+                existing().studentUid == request.auth.uid &&
+                existing().status == 'Pending' &&
+                incoming().status == 'Declined' &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'status', 'updatedAt'
+                ])
+              )
+            )
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(requestId) && (
+        isAdmin() || (existing().studentUid == request.auth.uid && existing().status == 'Pending')
+      );
+    }
+  }
+}

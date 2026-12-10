@@ -1,0 +1,6 @@
+{
+  "name": "ITM University Raipur — NAAC Mentor-Mentee Portal",
+  "description": "NAAC Criterion 2.3.3 compliant academic mentoring, differential learner support, parent outreach, and IQAC evidence reporting portal for ITM University Raipur.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

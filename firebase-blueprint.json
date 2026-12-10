@@ -1,0 +1,504 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private user account metadata and role assignment for ITM University Raipur portal.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Authentication UID."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Full display name of faculty mentor, student mentee, or IQAC coordinator."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160,
+          "description": "Verified institutional or Google email address."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["mentor", "mentee", "coordinator"],
+          "description": "Institutional role within the NAAC mentoring portal."
+        },
+        "school": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Academic school at ITM University Raipur."
+        },
+        "employeeOrRollId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-/]+$",
+          "description": "Faculty Employee ID or Student Enrollment Number."
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional avatar URL."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": ["uid", "name", "email", "role", "school", "employeeOrRollId", "createdAt", "updatedAt"]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Trusted IQAC / NAAC administrator marker document.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "grantedAt"]
+    },
+    "MentorProfile": {
+      "title": "MentorProfile",
+      "description": "Public institutional faculty mentor directory entry (no private PII).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "designation": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "school": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "employeeId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-/]+$"
+        },
+        "cabinNo": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "officeHours": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "maxCapacity": {
+          "type": "integer"
+        },
+        "hasSeededSample": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "name", "designation", "school", "employeeId", "maxCapacity", "hasSeededSample", "createdAt", "updatedAt"]
+    },
+    "MenteeProfile": {
+      "title": "MenteeProfile",
+      "description": "Student mentee academic, attendance, and NAAC differential learning profile.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mentorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mentorName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "studentUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "enrollmentNo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-/]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "school": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "program": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "semester": {
+          "type": "integer"
+        },
+        "academicYear": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "attendancePct": {
+          "type": "number"
+        },
+        "cgpa": {
+          "type": "number"
+        },
+        "backlogs": {
+          "type": "integer"
+        },
+        "learnerCategory": {
+          "type": "string",
+          "enum": ["Slow Learner", "Balanced Learner", "Advanced Learner"]
+        },
+        "riskLevel": {
+          "type": "string",
+          "enum": ["Nominal", "Watchlist", "Intervention"]
+        },
+        "guardianName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "guardianRelation": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "guardianContactRef": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 80
+        },
+        "sessionsCount": {
+          "type": "integer"
+        },
+        "lastSessionDate": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid", "mentorUid", "mentorName", "studentUid", "enrollmentNo",
+        "name", "school", "program", "semester", "academicYear",
+        "attendancePct", "cgpa", "backlogs", "learnerCategory", "riskLevel",
+        "guardianName", "guardianRelation", "guardianContactRef",
+        "sessionsCount", "lastSessionDate", "createdAt", "updatedAt"
+      ]
+    },
+    "MentoringSession": {
+      "title": "MentoringSession",
+      "description": "NAAC Criterion 2.3.3 evidence log of a mentor-mentee counseling session.",
+      "type": "object",
+      "properties": {
+        "menteeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mentorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mentorName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "menteeName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "enrollmentNo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 40
+        },
+        "sessionDate": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 30
+        },
+        "academicYear": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["In-Person Cabin", "Online Meet", "Group Counseling", "Parent Conference"]
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Academic & Attendance",
+            "Slow / Advanced Learner Support",
+            "Career & Placement",
+            "Personal & Wellness",
+            "Disciplinary & Conduct"
+          ]
+        },
+        "discussionSummary": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1200
+        },
+        "actionPlan": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 800
+        },
+        "followUpDate": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Open", "Acknowledged", "Completed"]
+        },
+        "menteeAckNote": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "menteeId", "mentorUid", "mentorName", "menteeName", "enrollmentNo",
+        "sessionDate", "academicYear", "mode", "category",
+        "discussionSummary", "actionPlan", "followUpDate", "status",
+        "menteeAckNote", "createdAt", "updatedAt"
+      ]
+    },
+    "ParentOutreachLog": {
+      "title": "ParentOutreachLog",
+      "description": "Guardian communication record for attendance or academic intervention.",
+      "type": "object",
+      "properties": {
+        "menteeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mentorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "guardianName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "contactChannel": {
+          "type": "string",
+          "enum": ["Phone Call", "Email", "Parent-Teacher Meet", "Official Letter"]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 400
+        },
+        "outcome": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 600
+        },
+        "contactDate": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 30
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "menteeId", "mentorUid", "guardianName", "contactChannel",
+        "reason", "outcome", "contactDate", "createdAt", "updatedAt"
+      ]
+    },
+    "SessionRequest": {
+      "title": "SessionRequest",
+      "description": "Mentee-initiated request for a faculty mentoring consultation.",
+      "type": "object",
+      "properties": {
+        "studentUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "enrollmentNo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 40
+        },
+        "mentorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mentorName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "preferredDate": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 30
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 500
+        },
+        "urgency": {
+          "type": "string",
+          "enum": ["Routine", "Academic Support", "Urgent"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Pending", "Scheduled", "Declined", "Completed"]
+        },
+        "mentorResponse": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "studentUid", "studentName", "enrollmentNo", "mentorUid", "mentorName",
+        "preferredDate", "topic", "urgency", "status", "mentorResponse",
+        "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private user account profiles with PII isolated to owner and IQAC admin."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "IQAC / NAAC administrator access markers."
+    },
+    "/mentors/{mentorId}": {
+      "schema": { "$ref": "#/entities/MentorProfile" },
+      "description": "Public faculty mentor directory for ITM University Raipur."
+    },
+    "/mentees/{menteeId}": {
+      "schema": { "$ref": "#/entities/MenteeProfile" },
+      "description": "Assigned mentee academic, attendance, and NAAC differential learning records."
+    },
+    "/mentees/{menteeId}/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/MentoringSession" },
+      "description": "Mentoring session logs under a parent mentee record."
+    },
+    "/mentees/{menteeId}/parentLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ParentOutreachLog" },
+      "description": "Parent/guardian outreach evidence logs under a parent mentee record."
+    },
+    "/sessionRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/SessionRequest" },
+      "description": "Student-initiated mentoring consultation requests."
+    }
+  }
+}
