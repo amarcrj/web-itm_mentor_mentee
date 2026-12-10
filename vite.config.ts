@@ -6,6 +6,7 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    base: '/web-itm_mentor_mentee/',
     plugins: [
       react(),
       tailwindcss(),
